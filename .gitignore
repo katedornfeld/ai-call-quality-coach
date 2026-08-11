@@ -32,6 +32,11 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.local.example
+
+# Claude Code local session artifacts (machine/session-specific, not app config)
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
 
 # vercel
 .vercel

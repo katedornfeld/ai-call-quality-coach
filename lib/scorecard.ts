@@ -259,7 +259,9 @@ export const SCORECARD: CriterionDefinition[] = [
     maxPoints: 3,
     expectedBehavior: "Agent used call time efficiently without unnecessary delays.",
     manualOnly: false,
-    requiresAudioEvidence: false,
+    // Judging "no unnecessary delays" requires knowing actual elapsed time /
+    // pacing, which plain transcript text can't reliably convey.
+    requiresAudioEvidence: true,
   },
   {
     id: "soft_tone",

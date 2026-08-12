@@ -8,6 +8,20 @@ function toAllOrNothing(points: number, maxPoints: number): number {
 }
 
 /**
+ * Matches an explicit timestamp or audio-derived duration/annotation
+ * (e.g. "45 seconds", "00:02:13", "[HOLD - 45 seconds]", "[overlapping speech]").
+ * A plain transcript with no such marker cannot support a timing/audio claim,
+ * so "evidence" must contain one before a timing/audio-dependent criterion is
+ * trusted as ai_evaluated — quoting dialogue text alone is not enough.
+ */
+const TIMING_EVIDENCE_PATTERN =
+  /\d{1,2}:\d{2}(:\d{2})?|\b\d+\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b|\[[^\]]*(hold|silence|pause|dead\s*air|overlap|interrupt|cross-?talk|delay)[^\]]*\]/i;
+
+function hasReliableTimingEvidence(evidence: string): boolean {
+  return TIMING_EVIDENCE_PATTERN.test(evidence);
+}
+
+/**
  * Applies the application's governance rules on top of whatever Claude
  * returned. This is the enforcement layer: even if the model ignores its
  * instructions, the criteria below cannot be scored, and every score is
@@ -66,14 +80,17 @@ export function buildEvaluationResult(
     let explanation = rawResult.explanation || "";
     let evidence = rawResult.evidence || "";
 
-    // Rule: audio-dependent criteria need explicit evidence in the transcript
-    // (timestamps/audio notes). If the model claims ai_evaluated without any
-    // quoted evidence, fall back to manual review rather than trust the claim.
-    if (def.requiresAudioEvidence && status === "ai_evaluated" && evidence.trim().length < 5) {
+    // Rule: timing/audio-dependent criteria (silence/dead-air duration, speaking
+    // pace, interruptions/overlapping speech, tone, clarity) require an actual
+    // timestamp or audio-derived annotation in the quoted evidence — not just any
+    // non-empty quote, since dialogue text alone can't establish timing. If the
+    // model claims ai_evaluated without that kind of evidence, don't trust the
+    // claim; fall back to manual review instead.
+    if (def.requiresAudioEvidence && status === "ai_evaluated" && !hasReliableTimingEvidence(evidence)) {
       status = "manual_required";
       recommendedPoints = null;
       explanation =
-        "A plain transcript cannot reliably establish this without explicit timestamp/audio evidence, and none was found. Supervisor review required.";
+        "A plain transcript cannot reliably establish this without an explicit timestamp or audio-derived annotation, and none was found. Supervisor review required.";
       evidence = "";
     }
 

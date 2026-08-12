@@ -2,6 +2,13 @@ import { NextRequest } from "next/server";
 import { analyzeTranscript } from "@/lib/anthropic";
 import { buildEvaluationResult } from "@/lib/governance";
 
+// Analysis runs 30-100+ seconds. Request the max Vercel allows for this
+// route so the platform doesn't kill the function mid-stream; on the free
+// Hobby plan this is still capped lower than our longest observed runs
+// (up to ~112s) — see the deploy notes for the real fix (Pro plan, or
+// lower `effort` in lib/anthropic.ts).
+export const maxDuration = 300;
+
 export async function POST(req: NextRequest) {
   let body: { agentName?: string; transcript?: string };
   try {
